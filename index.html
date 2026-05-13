@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hengshan Site Video Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f6f7f8;
+      color: #1f2933;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 68% 32%;
+      height: 100vh;
+      width: 100vw;
+    }
+    #map { height: 100%; width: 100%; }
+    .panel {
+      background: #ffffff;
+      border-left: 1px solid #d8dee4;
+      padding: 22px;
+      overflow-y: auto;
+    }
+    .panel h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      line-height: 1.2;
+    }
+    .panel .subtitle {
+      margin: 0 0 20px;
+      color: #5f6b7a;
+      font-size: 14px;
+    }
+    .selected-title {
+      margin: 18px 0 8px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .meta {
+      color: #52606d;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .description {
+      font-size: 14px;
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+    video {
+      width: 100%;
+      max-height: 360px;
+      background: #111827;
+      border-radius: 12px;
+      margin-top: 8px;
+    }
+    .placeholder {
+      width: 100%;
+      min-height: 180px;
+      border-radius: 12px;
+      background: #eef2f6;
+      border: 1px dashed #9aa5b1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 18px;
+      color: #52606d;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .list {
+      margin-top: 22px;
+      display: grid;
+      gap: 8px;
+    }
+    .item-button {
+      text-align: left;
+      border: 1px solid #d8dee4;
+      background: #ffffff;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .item-button:hover { background: #f3f6f9; }
+    .legend {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 13px;
+      color: #52606d;
+      line-height: 1.45;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .swatch {
+      width: 22px;
+      height: 4px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .route-swatch { background: #2563eb; }
+    .video-dot { background: #dc2626; }
+    .photo-dot { background: #16a34a; }
+    .leaflet-popup-content { font-size: 13px; }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: 60% 40%; }
+      .panel { border-left: none; border-top: 1px solid #d8dee4; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="map"></div>
+    <aside class="panel">
+      <h1>Hengshan Site Video Map</h1>
+      <p class="subtitle">Click a marker or route segment to open the related video/photo notes.</p>
+
+      <div id="details">
+        <div class="selected-title">No item selected</div>
+        <div class="description">Select one of the road or plot items on the map.</div>
+        <div class="placeholder">Video panel will appear here. Replace the placeholder file names with your real local video paths or hosted video links.</div>
+      </div>
+
+      <div class="list" id="itemList"></div>
+
+      <div class="legend">
+        <div class="legend-row"><span class="swatch route-swatch"></span>Long road video route segment</div>
+        <div class="legend-row"><span class="dot video-dot"></span>Single-point video</div>
+        <div class="legend-row"><span class="dot photo-dot"></span>Photo/video point</div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const mapCenter = [24.6918, 121.1145];
+
+    const items = [
+      {
+        id: "video-1",
+        title: "Video 1",
+        type: "point",
+        category: "video",
+        coordinates: [24.697657806546545, 121.11184603993729],
+        media: "videos/video-1.mp4",
+        description: "Single-point video marker. Add a short note here describing what this video shows."
+      },
+      {
+        id: "video-2-photos",
+        title: "Video 2 and Photos",
+        type: "point",
+        category: "photo",
+        coordinates: [24.691275219900312, 121.11474405710345],
+        media: "videos/video-2.mp4",
+        description: "Video and photo location. This can be used for plot condition, access, or nearby site context."
+      },
+      {
+        id: "video-3",
+        title: "Video 3",
+        type: "point",
+        category: "video",
+        coordinates: [24.689951791632783, 121.11627651648293],
+        media: "videos/video-3.mp4",
+        description: "Single-point video marker near the inner site area."
+      },
+      {
+        id: "long-video-road",
+        title: "Long Video - Road Segment",
+        type: "route",
+        category: "route",
+        coordinates: [
+          [24.688711064916173, 121.11557856470469],
+          [24.688848924050205, 121.11563925616366],
+          [24.689028140696458, 121.11569994762266],
+          [24.68911085598475, 121.1158213305406],
+          [24.68933142981845, 121.11609444210599]
+        ],
+        media: "videos/long-road-video.mp4",
+        description: "Long route video. The blue line shows the approximate span of the road footage, manually drawn using the route points provided."
+      },
+      {
+        id: "last-video",
+        title: "Last Video",
+        type: "point",
+        category: "video",
+        coordinates: [24.688559419692627, 121.11548752751624],
+        media: "videos/last-video.mp4",
+        description: "Final single-point video marker. Add notes here for what this last clip shows."
+      }
+    ];
+
+    const map = L.map("map", {
+      zoomControl: true,
+      scrollWheelZoom: true
+    }).setView(mapCenter, 16);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const redIcon = L.divIcon({
+      className: "custom-marker",
+      html: '<div style="width:18px;height:18px;background:#dc2626;border:3px solid white;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.35);"></div>',
+      iconSize: [18, 18],
+      iconAnchor: [9, 9]
+    });
+
+    const greenIcon = L.divIcon({
+      className: "custom-marker",
+      html: '<div style="width:18px;height:18px;background:#16a34a;border:3px solid white;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.35);"></div>',
+      iconSize: [18, 18],
+      iconAnchor: [9, 9]
+    });
+
+    const bounds = [];
+    const mapObjects = {};
+
+    function selectItem(item) {
+      const details = document.getElementById("details");
+      const coordText = item.type === "route"
+        ? `${item.coordinates.length} route points`
+        : `${item.coordinates[0].toFixed(6)}, ${item.coordinates[1].toFixed(6)}`;
+
+      details.innerHTML = `
+        <div class="selected-title">${item.title}</div>
+        <div class="meta">${item.type === "route" ? "Route segment" : "Point marker"} · ${coordText}</div>
+        <div class="description">${item.description}</div>
+        <video controls preload="metadata">
+          <source src="${item.media}" type="video/mp4" />
+          Your browser cannot play this video. Check the file path: ${item.media}
+        </video>
+      `;
+
+      const object = mapObjects[item.id];
+      if (object) {
+        if (item.type === "route") {
+          map.fitBounds(object.getBounds(), { padding: [40, 40] });
+        } else {
+          map.setView(item.coordinates, 17);
+        }
+      }
+    }
+
+    items.forEach((item) => {
+      if (item.type === "point") {
+        const icon = item.category === "photo" ? greenIcon : redIcon;
+        const marker = L.marker(item.coordinates, { icon }).addTo(map);
+        marker.bindPopup(`<strong>${item.title}</strong><br>${item.description}`);
+        marker.on("click", () => selectItem(item));
+        mapObjects[item.id] = marker;
+        bounds.push(item.coordinates);
+      }
+
+      if (item.type === "route") {
+        const line = L.polyline(item.coordinates, {
+          color: "#2563eb",
+          weight: 6,
+          opacity: 0.9
+        }).addTo(map);
+        line.bindPopup(`<strong>${item.title}</strong><br>${item.description}`);
+        line.on("click", () => selectItem(item));
+        mapObjects[item.id] = line;
+        item.coordinates.forEach((coordinate) => bounds.push(coordinate));
+      }
+    });
+
+    if (bounds.length) {
+      map.fitBounds(bounds, { padding: [50, 50] });
+    }
+
+    const itemList = document.getElementById("itemList");
+    items.forEach((item) => {
+      const button = document.createElement("button");
+      button.className = "item-button";
+      button.textContent = item.title;
+      button.addEventListener("click", () => selectItem(item));
+      itemList.appendChild(button);
+    });
+  </script>
+</body>
+</html>
